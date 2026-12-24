@@ -22,6 +22,7 @@ defmodule AshStoreroom.Store.Transformers.AddStore do
     :refresh_token_expires_at,
     :status,
     :installed_at,
+    :signed_in_at,
     :uninstalled_at,
     :needs_reopen_at
   ]
@@ -145,6 +146,7 @@ defmodule AshStoreroom.Store.Transformers.AddStore do
         {:refresh_token_expires_at, :utc_datetime_usec, []},
         {:status, :atom, allow_nil?: false, constraints: [one_of: statuses], public?: true},
         {:installed_at, :utc_datetime_usec, public?: true},
+        {:signed_in_at, :utc_datetime_usec, public?: true},
         {:uninstalled_at, :utc_datetime_usec, public?: true},
         {:needs_reopen_at, :utc_datetime_usec, public?: true}
       ],

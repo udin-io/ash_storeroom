@@ -22,7 +22,8 @@ defmodule AshStoreroom.Store.Changes.Install do
         |> Ash.Changeset.force_change_attributes(%{
           shop_domain: internal.shop_domain,
           status: status,
-          installed_at: internal.at,
+          installed_at: if(installed?, do: previous.installed_at) || internal.at,
+          signed_in_at: internal.at,
           uninstalled_at: nil
         })
         |> write_keys(internal.keys)

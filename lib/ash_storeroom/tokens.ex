@@ -35,11 +35,12 @@ defmodule AshStoreroom.Tokens do
   defp lock_row(query, nil), do: query
   defp lock_row(query, type), do: Ash.Query.lock(query, type)
 
-  # Reads the row inside the store's lock. An app may send its reads to a
-  # replica that is behind, and a row lock makes Ash read from the database it
-  # writes to. This one stops nobody else from writing to the row.
-  defp fetch_locked(app, shop, opts \\ []),
-    do: fetch(app, shop, [row_lock: "FOR KEY SHARE"] ++ opts)
+  @doc """
+  Reads the store's row from the database the app writes to. An app may send
+  its reads to a replica that is behind, and Ash never does that for a read
+  with a row lock. This lock stops nobody else from writing to the row.
+  """
+  def fetch_locked(app, shop), do: fetch(app, shop, row_lock: "FOR KEY SHARE")
 
   @doc "Like `fetch/3`, but only for a store that has the app now."
   def fetch_installed(app, shop, opts \\ []) do
@@ -223,7 +224,7 @@ defmodule AshStoreroom.Tokens do
   end
 
   defp uninstall_locked(app, {:ok, store}, at) do
-    if Info.installed?(store) and not stale?(store, at),
+    if Info.installed?(store) and not before_sign_in?(store, at),
       do: app |> update(store, :uninstall, at: at) |> keep(),
       else: {:done, {:ok, store}}
   end
@@ -231,10 +232,16 @@ defmodule AshStoreroom.Tokens do
   defp uninstall_locked(_app, error, _at), do: {:done, error}
 
   @doc "Whether something Shopify sent at `at` is about an earlier install."
-  def stale?(%{installed_at: %DateTime{} = installed_at}, %DateTime{} = at),
-    do: DateTime.before?(at, installed_at)
+  def stale?(store, at), do: before?(at, store.installed_at)
 
-  def stale?(_store, _at), do: false
+  @doc """
+  Whether the store signed in after `at`. An uninstall from before that is
+  over: Shopify gave out new keys later.
+  """
+  def before_sign_in?(store, at), do: before?(at, store.signed_in_at || store.installed_at)
+
+  defp before?(%DateTime{} = at, %DateTime{} = then), do: DateTime.before?(at, then)
+  defp before?(_at, _then), do: false
 
   defp create(app, shop, input, opts, internal) do
     app

@@ -68,6 +68,7 @@ defmodule AshStoreroom.MixProject do
       extras: [
         "README.md",
         "docs/stores.md",
+        "docs/webhooks.md",
         "docs/calling-shopify.md",
         "CHANGELOG.md",
         "LICENSE"

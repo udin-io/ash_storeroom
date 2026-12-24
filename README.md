@@ -4,8 +4,9 @@ A library for Shopify apps built on [Ash](https://ash-hq.org). It signs a
 store in, keeps the store's keys encrypted and current, and turns Shopify's
 webhooks into Ash actions.
 
-Nothing is released yet. Today the library signs stores in, keeps their keys
-and calls the Admin API. Webhooks and embedded pages come next.
+Nothing is released yet. Today the library signs stores in, keeps their keys,
+calls the Admin API and runs an action for each webhook. Embedded pages come
+next.
 
 ## Install
 
@@ -41,5 +42,6 @@ AshStoreroom.query(store, "query { shop { name } }")
 # => {:ok, %{"shop" => %{"name" => "Shoes"}}}
 ```
 
-[Calling Shopify](docs/calling-shopify.md) covers paging, throttling and
+[Receiving webhooks](docs/webhooks.md) shows how to list each topic with its
+action. [Calling Shopify](docs/calling-shopify.md) covers paging, throttling and
 tests.

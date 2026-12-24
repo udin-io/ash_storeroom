@@ -5,7 +5,7 @@ defmodule AshStoreroom.Store.Internal do
   # also marks the call as the library's (`AshStoreroom.Checks.Internal`).
 
   @derive {Inspect, only: []}
-  defstruct [:app, :shop_domain, :keys, :at, :previous]
+  defstruct [:app, :shop_domain, :keys, :at, :previous, :job]
 
   def context(fields), do: %{private: %{ash_storeroom: struct!(__MODULE__, fields)}}
 

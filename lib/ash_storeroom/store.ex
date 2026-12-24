@@ -32,12 +32,13 @@ defmodule AshStoreroom.Store do
 
   Attributes, unless the resource already has them: `shop_domain`,
   `access_token`, `refresh_token`, `access_token_expires_at`,
-  `refresh_token_expires_at`, `status`, `installed_at`, `uninstalled_at` and
-  `needs_reopen_at`, and an identity on `shop_domain`. A table whose columns
+  `refresh_token_expires_at`, `status`, `installed_at`, `signed_in_at`,
+  `uninstalled_at` and `needs_reopen_at`, and an identity on `shop_domain`. A table whose columns
   have other names keeps them: declare the attribute yourself with Ash's
   `source`.
 
-    * `installed_at` is when the store last signed in and got new keys.
+    * `installed_at` is when the current install began. New keys do not change it.
+    * `signed_in_at` is when the store last signed in and got new keys.
     * `needs_reopen_at` is set when Shopify refuses the refresh token. The
       store gets new keys the next time someone opens the app.
 
@@ -93,6 +94,13 @@ defmodule AshStoreroom.Store do
         type: :atom,
         default: :uninstalled,
         doc: "The value of `status` once the store removes the app."
+      ],
+      tenant_attribute: [
+        type: :atom,
+        doc: """
+        The store's attribute that is the tenant of its other rows, such as `:workspace_id`. The \
+        default is the primary key. Webhook actions and embedded pages run with this tenant.
+        """
       ]
     ]
   }
