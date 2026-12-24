@@ -26,3 +26,10 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 - `AshStoreroom.Webhooks` lists each webhook topic with the Ash action it
   runs, and does not compile without Shopify's three privacy topics.
   `AshStoreroom.Webhooks.Plug` checks and saves each webhook once.
+- `AshStoreroom.Plug` and `AshStoreroom.Live` sign a page inside the Shopify
+  admin in to one store, on each load and each live connection, and close it
+  once the store removes the app.
+- `AshStoreroom.Frame` lets only the store and Shopify's admin frame a page.
+- `AshStoreroom.Components` and `assets/js/ash_storeroom.js` bring App Bridge,
+  the admin's menu and Shopify's save bar to a LiveView.
+- `example/` shows a whole app, with a stand-in for the Shopify admin.

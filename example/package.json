@@ -1,0 +1,7 @@
+{
+  "name": "example",
+  "private": true,
+  "devDependencies": {
+    "playwright": "^1.64.0"
+  }
+}

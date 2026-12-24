@@ -4,16 +4,16 @@ A library for Shopify apps built on [Ash](https://ash-hq.org). It signs a
 store in, keeps the store's keys encrypted and current, and turns Shopify's
 webhooks into Ash actions.
 
-Nothing is released yet. Today the library signs stores in, keeps their keys,
-calls the Admin API and runs an action for each webhook. Embedded pages come
-next.
+Nothing is released yet. The library signs stores in, keeps their keys, calls
+the Admin API, runs an action for each webhook, and keeps LiveView pages inside
+the Shopify admin signed in.
 
 ## Install
 
 The repository is private, so take the library from git:
 
 ```elixir
-{:ash_storeroom, git: "https://github.com/udin-io/ash_storeroom.git", tag: "v0.1.0"}
+{:ash_storeroom, git: "https://github.com/udin-io/ash_storeroom.git", branch: "main"}
 ```
 
 ## Describe your app
@@ -43,5 +43,11 @@ AshStoreroom.query(store, "query { shop { name } }")
 ```
 
 [Receiving webhooks](docs/webhooks.md) shows how to list each topic with its
-action. [Calling Shopify](docs/calling-shopify.md) covers paging, throttling and
+action. [Pages inside the Shopify admin](docs/embedded-pages.md) covers your
+LiveViews, the menu and the save bar. [Calling Shopify](docs/calling-shopify.md) covers paging, throttling and
 tests.
+
+## Try it
+
+`example/` is a small app that uses all of it. It runs on your machine with a
+stand-in for the Shopify admin, and needs no store.

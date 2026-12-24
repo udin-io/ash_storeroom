@@ -1,0 +1,8 @@
+{
+  "name": "ash_storeroom",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "assets/js/ash_storeroom.js",
+  "exports": "./assets/js/ash_storeroom.js"
+}

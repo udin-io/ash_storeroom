@@ -40,3 +40,16 @@ config :ash,
 
 config :logger, level: :debug
 config :logger, :default_handler, level: :warning
+
+# An open page reads its store again this often, in milliseconds.
+config :ash_storeroom, :check_interval, 200
+
+# The embedded pages in `test/support/test_web.ex`. No test opens a port.
+config :ash_storeroom, AshStoreroom.TestWeb.Endpoint,
+  secret_key_base: String.duplicate("only-for-tests-", 5),
+  live_view: [signing_salt: "only-for-tests"],
+  render_errors: [formats: [html: AshStoreroom.TestWeb.Layouts], layout: false],
+  server: false
+
+config :phoenix, :filter_parameters, ["password", "id_token"]
+config :phoenix, :json_library, JSON

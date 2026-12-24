@@ -31,5 +31,12 @@ step "deps.audit"  mix deps.audit
 step "sobelow"     mix sobelow --config
 step "hygiene"     bin/hygiene
 step "test"        mix test --warnings-as-errors
+# The example is a project of its own. Its browser test is the only one that
+# runs the library's JavaScript.
+cd example
+step "example"     mix deps.get --check-locked
+step "npm"         npm ci --no-audit --no-fund
+step "format"      mix format --check-formatted
+step "browser"     mix test --warnings-as-errors
 
 printf '\nbin/ci: all steps passed\n'

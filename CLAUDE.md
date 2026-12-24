@@ -11,6 +11,9 @@ were public.
   arguments. Each place that handles a key has a test for it.
 - No test calls Shopify. `Req.Test` answers every request.
 - `bin/ci` runs every check. Run it before every push.
+- `example/` is a mix project of its own. Its browser test runs the library's
+  JavaScript, which no other test does. It needs `npm ci` and `npx playwright
+  install chromium`.
 - The library has no database. The tables in `test/support` belong to two test
   apps. After you change one, run `MIX_ENV=test mix
   ash_postgres.generate_migrations <name> --snapshot-path

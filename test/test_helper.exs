@@ -3,7 +3,8 @@
     [
       AshStoreroom.TestRepo,
       AshStoreroom.TestVault,
-      {Oban, Application.fetch_env!(:ash_storeroom, Oban)}
+      {Oban, Application.fetch_env!(:ash_storeroom, Oban)},
+      AshStoreroom.TestWeb.Endpoint
     ],
     strategy: :one_for_one
   )
