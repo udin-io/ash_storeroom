@@ -4,8 +4,10 @@ defmodule AshStoreroom.App do
   these modules.
 
       defmodule MyApp.Storeroom do
-        use AshStoreroom.App, otp_app: :my_app
+        use AshStoreroom.App, otp_app: :my_app, store: MyApp.Shops.Store
       end
+
+  `store` is the resource that uses `AshStoreroom.Store`.
 
   Set the app's credentials in `config/runtime.exs`:
 
@@ -23,6 +25,8 @@ defmodule AshStoreroom.App do
       library accepts tokens and webhooks signed with either one. The log says
       each time the old one was used, so you can see when to remove it.
     * `api_version` - the Admin API version every call asks for
+    * `oban` and `queue` - the Oban instance and the queue the library's jobs
+      use. The defaults are `Oban` and `:default`.
     * `req_options` - extra options for `Req`. Tests pass
       `[plug: {Req.Test, MyApp.Storeroom}]`
 
@@ -31,6 +35,7 @@ defmodule AshStoreroom.App do
   """
 
   alias AshStoreroom.Error
+  alias AshStoreroom.Store.Info
 
   @min_secret 16
   @default_api_version "2026-10"
@@ -44,22 +49,52 @@ defmodule AshStoreroom.App do
       :client_secret,
       :old_client_secret,
       :api_version,
+      :oban,
+      :queue,
       req_options: []
     ]
   end
 
   @type t :: module()
 
-  @callback __storeroom__(:otp_app) :: atom()
+  @callback __storeroom__(:otp_app | :store) :: atom()
 
   defmacro __using__(opts) do
-    quote bind_quoted: [opts: opts] do
+    # The store resource names this module too. Expanding the names as if inside
+    # a function keeps the two from needing each other to compile.
+    opts = Macro.expand_literals(opts, %{__CALLER__ | function: {:__storeroom__, 1}})
+    otp_app = Keyword.fetch!(opts, :otp_app)
+    store = opts[:store]
+
+    quote do
       @behaviour AshStoreroom.App
-      @storeroom_otp_app Keyword.fetch!(opts, :otp_app)
 
       @impl AshStoreroom.App
-      def __storeroom__(:otp_app), do: @storeroom_otp_app
+      def __storeroom__(:otp_app), do: unquote(otp_app)
+      def __storeroom__(:store), do: unquote(store)
     end
+  end
+
+  @doc false
+  def store!(app) do
+    store =
+      app.__storeroom__(:store) ||
+        raise ArgumentError, "add `store: MyApp.Shops.Store` to `use AshStoreroom.App`"
+
+    case Info.storeroom_app(store) do
+      {:ok, ^app} -> store
+      _ -> raise ArgumentError, "#{inspect(store)} needs `storeroom do app #{inspect(app)} end`"
+    end
+  end
+
+  @doc false
+  # Finds the app a job's arguments name.
+  def from_name!(name) do
+    app = Module.safe_concat([name])
+
+    if Code.ensure_loaded?(app) and function_exported?(app, :__storeroom__, 1),
+      do: app,
+      else: raise(ArgumentError, "#{name} does not use AshStoreroom.App")
   end
 
   @doc false
@@ -83,6 +118,8 @@ defmodule AshStoreroom.App do
           client_secret: secret(settings[:client_secret]),
           old_client_secret: secret(settings[:old_client_secret]),
           api_version: settings[:api_version] || @default_api_version,
+          oban: settings[:oban] || Oban,
+          queue: settings[:queue] || :default,
           req_options: settings[:req_options] || []
         }
     end

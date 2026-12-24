@@ -4,8 +4,8 @@ A library for Shopify apps built on [Ash](https://ash-hq.org). It signs a
 store in, keeps the store's keys encrypted and current, and turns Shopify's
 webhooks into Ash actions.
 
-Nothing is released yet. Today the library calls a store's Admin API and
-checks Shopify's signatures.
+Nothing is released yet. Today the library signs stores in, keeps their keys
+and calls the Admin API. Webhooks and embedded pages come next.
 
 ## Install
 
@@ -19,7 +19,7 @@ The repository is private, so take the library from git:
 
 ```elixir
 defmodule MyApp.Storeroom do
-  use AshStoreroom.App, otp_app: :my_app
+  use AshStoreroom.App, otp_app: :my_app, store: MyApp.Shops.Store
 end
 ```
 
@@ -30,12 +30,14 @@ config :my_app, MyApp.Storeroom,
   client_secret: System.fetch_env!("SHOPIFY_CLIENT_SECRET")
 ```
 
-## Call a store
+## Sign a store in and call it
+
+[Signing stores in](docs/stores.md) shows the store resource. After that:
 
 ```elixir
-connection = AshStoreroom.Connection.new(MyApp.Storeroom, "shoes.myshopify.com", key)
+{:ok, store} = AshStoreroom.install(MyApp.Storeroom, id_token)
 
-AshStoreroom.query(connection, "query { shop { name } }")
+AshStoreroom.query(store, "query { shop { name } }")
 # => {:ok, %{"shop" => %{"name" => "Shoes"}}}
 ```
 

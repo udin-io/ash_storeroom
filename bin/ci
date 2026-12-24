@@ -22,7 +22,11 @@ step "compile"     mix compile --force --warnings-as-errors
 step "credo"       mix credo --strict
 # ex_doc is a dev-only dependency, so the docs build runs in the dev env.
 step "docs"        env MIX_ENV=dev mix docs --warnings-as-errors
-step "hex.audit"   mix hex.audit
+# Every advisory and retired package fails the run, except one skipped by its
+# id: Cloak 1.1.4's EEF-CVE-2026-95105, about its AES-CTR cipher. No fixed
+# Cloak exists. The cipher is the app's choice, and docs/stores.md tells it to
+# use AES-GCM. Drop the id once Cloak ships a fix.
+step "hex.audit"   env HEX_IGNORE_ADVISORIES=EEF-CVE-2026-95105 mix hex.audit
 step "deps.audit"  mix deps.audit
 step "sobelow"     mix sobelow --config
 step "hygiene"     bin/hygiene

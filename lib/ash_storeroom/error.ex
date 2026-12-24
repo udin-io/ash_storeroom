@@ -10,6 +10,10 @@ defmodule AshStoreroom.Error do
     * `:invalid_signature` - the webhook's signature is refused
     * `:unauthorized` - Shopify refused the store's key (HTTP 401)
     * `:forbidden` - Shopify refused the call (HTTP 403)
+    * `:not_installed` - no row for this store, or the store removed the app
+    * `:needs_reopen` - Shopify no longer takes the store's refresh token. The
+      store gets new keys when someone opens the app
+    * `:busy` - another process held the store's lock for too long
     * `:throttled` - the store's cost limit is spent and the wait would be too
       long
     * `:graphql` - Shopify answered with errors; `codes` lists them
@@ -49,6 +53,9 @@ defmodule AshStoreroom.Error do
   defp text(:invalid_signature), do: "the webhook's signature is not valid"
   defp text(:unauthorized), do: "Shopify refused the store's key"
   defp text(:forbidden), do: "Shopify refused the call"
+  defp text(:not_installed), do: "the store does not have the app"
+  defp text(:needs_reopen), do: "the store must open the app to get new keys"
+  defp text(:busy), do: "another process is changing the store's keys"
   defp text(:throttled), do: "Shopify throttled the call"
   defp text(:graphql), do: "Shopify answered with errors"
   defp text(:http), do: "Shopify answered with an unexpected status"
