@@ -8,6 +8,11 @@ defmodule AshStoreroom.Store.Transformers.KeepSources do
   alias Ash.Resource.Info
   alias Spark.Dsl.Transformer
 
+  @encrypted %{
+    access_token: :encrypted_access_token,
+    refresh_token: :encrypted_refresh_token
+  }
+
   @impl true
   def after?(AshCloak.Transformers.SetupEncryption), do: true
   def after?(_transformer), do: false
@@ -18,7 +23,7 @@ defmodule AshStoreroom.Store.Transformers.KeepSources do
      dsl
      |> Transformer.get_persisted(:ash_storeroom_sources, %{})
      |> Enum.reduce(dsl, fn {name, source}, dsl ->
-       name = :"encrypted_#{name}"
+       name = @encrypted[name]
        attribute = Info.attribute(dsl, name)
 
        Transformer.replace_entity(
