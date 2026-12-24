@@ -12,11 +12,20 @@ step() {
   "$@"
 }
 
-printf 'Elixir %s, OTP %s\n' \
+printf 'Elixir %s, OTP %s, Hex %s\n' \
   "$(elixir -e 'IO.write(System.version())')" \
-  "$(erl -noshell -eval 'io:put_chars(erlang:system_info(otp_release)), halt().')"
+  "$(erl -noshell -eval 'io:put_chars(erlang:system_info(otp_release)), halt().')" \
+  "$(mix hex.info | awk '/^Hex:/ { print $2 }')"
 
-step "format"  mix format --check-formatted
-step "compile" mix compile --force --warnings-as-errors
+step "format"      mix format --check-formatted
+step "compile"     mix compile --force --warnings-as-errors
+step "credo"       mix credo --strict
+# ex_doc is a dev-only dependency, so the docs build runs in the dev env.
+step "docs"        env MIX_ENV=dev mix docs --warnings-as-errors
+step "hex.audit"   mix hex.audit
+step "deps.audit"  mix deps.audit
+step "sobelow"     mix sobelow --config
+step "hygiene"     bin/hygiene
+step "test"        mix test --warnings-as-errors
 
 printf '\nbin/ci: all steps passed\n'

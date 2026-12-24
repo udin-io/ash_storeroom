@@ -1,0 +1,6 @@
+[
+  exit: :low,
+  format: "txt",
+  router: :none,
+  verbose: false
+]
