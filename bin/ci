@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The one place the checks live. You run it before every push. It stops at
+# the first step that fails.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export MIX_ENV=test
+
+step() {
+  printf '\n==> %s\n' "$1"
+  shift
+  "$@"
+}
+
+printf 'Elixir %s, OTP %s\n' \
+  "$(elixir -e 'IO.write(System.version())')" \
+  "$(erl -noshell -eval 'io:put_chars(erlang:system_info(otp_release)), halt().')"
+
+step "format"  mix format --check-formatted
+step "compile" mix compile --force --warnings-as-errors
+
+printf '\nbin/ci: all steps passed\n'

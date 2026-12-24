@@ -1,0 +1,13 @@
+/_build/
+/cover/
+/deps/
+/doc/
+/tmp/
+erl_crash.dump
+*.ez
+ash_storeroom-*.tar
+
+.env
+.env.*
+*.local.exs
+CLAUDE.local.md
