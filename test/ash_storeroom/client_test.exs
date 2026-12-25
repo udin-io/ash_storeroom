@@ -48,6 +48,14 @@ defmodule AshStoreroom.ClientTest do
 
   defp shop_answer, do: %{"data" => %{"shop" => %{"name" => "Shoes"}}}
 
+  defmodule FakeAdapter do
+    # Tells the test the request's options and answers with what it was given.
+    def run(request) do
+      send(self(), {:options, request.options})
+      {request, Process.get(__MODULE__)}
+    end
+  end
+
   describe "query/3" do
     test "asks the store's admin API with its key and returns the data" do
       answers([shop_answer()])
@@ -210,14 +218,9 @@ defmodule AshStoreroom.ClientTest do
 
   describe "the time limits" do
     defp request_options(settings, opts) do
-      test = self()
-
-      adapter = fn request ->
-        send(test, {:options, request.options})
-        {request, Req.Response.new(status: 200, body: JSON.encode!(shop_answer()))}
-      end
-
-      change_settings(TestApp, req_options: [adapter: adapter] ++ settings)
+      answer = Req.Response.new(status: 200, body: JSON.encode!(shop_answer()))
+      Process.put(FakeAdapter, answer)
+      change_settings(TestApp, req_options: [adapter: FakeAdapter] ++ settings)
       assert {:ok, _} = AshStoreroom.query(connection(), "query { shop { name } }", opts)
       assert_received {:options, options}
       options
@@ -225,9 +228,28 @@ defmodule AshStoreroom.ClientTest do
 
     test "every request has a limit on the connection, each piece and the whole" do
       options = request_options([], [])
-      assert options.connect_options == [timeout: 5_000]
+      assert options.finch[:conn_opts] == [transport_opts: [timeout: 5_000]]
+      assert options.finch[:pool_timeout] == 5_000
       assert options.receive_timeout == 15_000
       assert options.request_timeout == 30_000
+    end
+
+    # A renewal holds the store's lock while it waits.
+    test "the limits of a token request add up to less than 10 seconds, whatever the app sets" do
+      Process.put(FakeAdapter, Req.Response.new(status: 500, body: ""))
+
+      change_settings(TestApp,
+        req_options: [
+          adapter: FakeAdapter,
+          receive_timeout: 60_000,
+          connect_options: [timeout: 60_000]
+        ]
+      )
+
+      AshStoreroom.TokenExchange.refresh(TestApp, "shoes.myshopify.com", "key")
+      assert_received {:options, options}
+      connect = options.finch[:conn_opts][:transport_opts][:timeout]
+      assert options.finch[:pool_timeout] + connect + options.request_timeout < 10_000
     end
 
     test "a request never gets longer than the call has left" do
@@ -236,8 +258,27 @@ defmodule AshStoreroom.ClientTest do
 
     test "an app that sets a proxy keeps the connection limit" do
       options = request_options([connect_options: [hostname: "proxy"]], [])
-      assert options.connect_options[:hostname] == "proxy"
-      assert options.connect_options[:timeout] == 5_000
+      assert options.finch[:conn_opts] == [hostname: "proxy", transport_opts: [timeout: 5_000]]
+    end
+
+    # No other test here opens a connection, and Req checks some options only
+    # when it does. A closed port of this machine stands in for the proxy, so
+    # nothing reaches Shopify.
+    test "Req takes the options when it opens a connection" do
+      proxy = {:http, "127.0.0.1", 1, []}
+      start_supervised!({Finch, name: MyFinch, pools: %{default: [conn_opts: [proxy: proxy]]}})
+
+      for options <- [[connect_options: [proxy: proxy]], [finch: [name: MyFinch]]] do
+        change_settings(TestApp, req_options: options)
+
+        for call <- [
+              fn -> AshStoreroom.query(connection(), "query { shop { name } }") end,
+              fn -> AshStoreroom.TokenExchange.refresh(TestApp, "shoes.myshopify.com", "key") end
+            ] do
+          assert {{:error, %Error{reason: :transport}}, log} = with_all_logs(call)
+          assert log =~ "econnrefused"
+        end
+      end
     end
 
     test "an option it does not know is refused" do
@@ -413,7 +454,8 @@ defmodule AshStoreroom.ClientTest do
             %RuntimeError{message: @key},
             %Req.HTTPError{protocol: :http1, reason: {:invalid_header_value, "x", @key}}
           ] do
-        change_settings(TestApp, req_options: [adapter: &{&1, failure}])
+        Process.put(FakeAdapter, failure)
+        change_settings(TestApp, req_options: [adapter: FakeAdapter])
 
         {{:error, error}, log} =
           with_all_logs(fn -> AshStoreroom.query(connection(), "query { shop }") end)

@@ -14,3 +14,12 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 - `AshStoreroom.IdToken` checks the token App Bridge gives an embedded page.
 - `AshStoreroom.Hmac` checks a webhook's signature.
 - `AshStoreroom.Test` makes tokens and signatures for an app's tests.
+- `AshStoreroom.Store` adds a store's keys, statuses and private actions to
+  your resource, and refuses to compile when a key is not encrypted.
+- `AshStoreroom.install/4` signs a store in with an ID token, and
+  `AshStoreroom.store_tokens/5` saves keys from a sign-in of your own.
+- The library renews a store's keys before they end, one process at a time.
+  `AshStoreroom.Workers.KeepAlive` does it daily for idle stores, and
+  `AshStoreroom.renew_all/1` for all of them.
+- `AshStoreroom.Signals` tells your resources when a store installs or removes
+  the app.

@@ -3,9 +3,13 @@
 `AshStoreroom.query/3` runs one GraphQL document against a store's Admin API.
 
 ```elixir
-AshStoreroom.query(connection, "query { shop { name } }")
+AshStoreroom.query(store, "query { shop { name } }")
 # => {:ok, %{"shop" => %{"name" => "Shoes"}}}
 ```
+
+`store` is a row of your store resource, as in
+[Signing stores in](stores.md). With a key of your own, use
+`AshStoreroom.Connection.new/3` instead.
 
 The library checks the store's address before every call and sends nothing to
 an address outside `myshopify.com`. It follows no redirect, because a redirect
@@ -21,7 +25,7 @@ seconds at most, and `max_wait` changes that.
 A LiveView cannot wait: the page would freeze. Ask for the error instead:
 
 ```elixir
-AshStoreroom.query(connection, query, throttle: :fail_fast)
+AshStoreroom.query(store, query, throttle: :fail_fast)
 # => {:error, %AshStoreroom.Error{reason: :throttled}}
 ```
 
@@ -40,7 +44,7 @@ query($cursor: String) {
 }
 """
 
-AshStoreroom.each_page(connection, query, ["products"], fn nodes ->
+AshStoreroom.each_page(store, query, ["products"], fn nodes ->
   {:ok, Enum.map(nodes, & &1["id"])}
 end)
 ```
@@ -58,9 +62,11 @@ library writes one warning to the log when that happens.
 
 1. Make a new secret in Shopify's Dev Dashboard.
 2. Set `client_secret` to the new one and `old_client_secret` to the old one,
-   and deploy. The library accepts both.
-3. Renew every store's key. A key belongs to the client secret that fetched
-   it, and stops working when you revoke that secret.
+   and deploy. The library accepts both and sends Shopify only the new
+   one.
+3. Call `AshStoreroom.renew_all(MyApp.Storeroom)` and wait for its jobs. A key
+   belongs to the client secret that fetched it, and stops working when you
+   revoke that secret.
 4. Revoke the old secret in Shopify.
 5. Watch the log. A line says each time something was signed with the old
    secret. Shopify signs webhooks with the old one until you revoke it, and

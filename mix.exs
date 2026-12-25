@@ -16,7 +16,8 @@ defmodule AshStoreroom.MixProject do
       package: package(),
       docs: docs(),
       name: "AshStoreroom",
-      source_url: @source_url
+      source_url: @source_url,
+      aliases: aliases()
     ]
   end
 
@@ -29,12 +30,19 @@ defmodule AshStoreroom.MixProject do
 
   defp deps do
     [
+      {:simple_sat, "~> 0.1", only: [:dev, :test]},
+      {:oban, "~> 2.18"},
+      {:ash_postgres, "~> 2.15"},
+      {:cloak, "~> 1.1"},
+      {:ash_cloak, "~> 0.4"},
+      {:sourceror, "~> 1.8", only: [:dev, :test]},
+      {:ash, "~> 3.42"},
       {:ex_doc, "~> 0.40", only: [:dev]},
       {:usage_rules, "~> 1.0", only: [:dev, :test]},
       {:sobelow, "~> 0.20", only: [:dev, :test]},
       {:mix_audit, "~> 2.0", only: [:dev, :test]},
       {:credo, "~> 1.0", only: [:dev, :test]},
-      {:plug, "~> 1.0"},
+      {:plug, "~> 1.16"},
       {:req, "~> 0.7"}
     ]
   end
@@ -57,9 +65,20 @@ defmodule AshStoreroom.MixProject do
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "docs/calling-shopify.md", "CHANGELOG.md", "LICENSE"],
+      extras: [
+        "README.md",
+        "docs/stores.md",
+        "docs/calling-shopify.md",
+        "CHANGELOG.md",
+        "LICENSE"
+      ],
       groups_for_extras: [Guides: ~r{docs/.+\.md}],
       source_ref: "v#{@version}"
     ]
+  end
+
+  # The test database is `AshStoreroom.TestRepo`; the library has none.
+  defp aliases do
+    [test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"]]
   end
 end

@@ -15,6 +15,7 @@ defmodule AshStoreroom.Client do
   # `receive_timeout` restarts with each piece of the answer, so
   # `request_timeout` holds the total.
   @connect_timeout 5_000
+  @pool_timeout 5_000
   @request_timeout 30_000
   @timeouts [receive_timeout: 15_000, request_timeout: @request_timeout]
 
@@ -137,9 +138,11 @@ defmodule AshStoreroom.Client do
   end
 
   @doc """
-  Posts to `path` on the store and returns the answer with its raw body. The app's `req_options` come first, so they
-  cannot change the address or turn redirects on. A redirect could send the
-  store's key or the client secret to another host.
+  Posts to `path` on the store and returns the answer with its raw body.
+
+  The app's `req_options` come first, so they cannot change the address or
+  turn redirects on. A redirect could send the store's key or the client
+  secret to another host.
 
   The body stays raw because an error page is not always JSON, and its status
   matters more than its text.
@@ -149,9 +152,7 @@ defmodule AshStoreroom.Client do
       @timeouts
       |> Keyword.merge(settings.req_options)
       |> Keyword.merge(options)
-      |> Keyword.update(:connect_options, [timeout: @connect_timeout], fn connect_options ->
-        Keyword.put_new(connect_options, :timeout, @connect_timeout)
-      end)
+      |> put_pool(options)
       |> Keyword.merge(
         url: "https://#{shop}#{path}",
         decode_body: false,
@@ -164,6 +165,34 @@ defmodule AshStoreroom.Client do
         {:error, exception} -> failed(%{shop: shop}, :transport, [], kind(exception))
       end
     end
+  end
+
+  # Req takes the limit on the connection and the limit on the wait for one in
+  # two options that it refuses together, so this builds one from both. An app
+  # that names its own Finch pool sets the connection's limit there.
+  defp put_pool(options, call) do
+    {connect_timeout, options} = Keyword.pop(options, :connect_timeout, @connect_timeout)
+    {pool_timeout, options} = Keyword.pop(options, :pool_timeout, @pool_timeout)
+    {connect, options} = Keyword.split(options, [:connect_options, :inet6, :pool_max_idle_time])
+    pool = Keyword.get(options, :finch, [])
+
+    # The limits of a call that has its own win over the app's.
+    put = if call[:pool_timeout], do: &Keyword.put/3, else: &Keyword.put_new/3
+
+    connect =
+      Keyword.update(
+        connect,
+        :connect_options,
+        [timeout: connect_timeout],
+        &put.(&1, :timeout, connect_timeout)
+      )
+
+    pool =
+      if pool[:name],
+        do: pool,
+        else: Keyword.merge(Req.Finch.pool_options(connect), pool)
+
+    Keyword.put(options, :finch, put.(pool, :pool_timeout, pool_timeout))
   end
 
   # The kind only: a message can quote a header or the answer's body.
@@ -219,32 +248,35 @@ defmodule AshStoreroom.Client do
   end
 
   @doc "Walks a connection's pages. See `AshStoreroom.each_page/5`."
-  def each_page(connection, query, path, fun, opts) do
-    walk(connection, query, path, fun, opts, [nil], [])
+  def each_page(store, query, path, fun, opts) do
+    walk(store, query, path, fun, opts, [nil], [])
   end
 
-  defp walk(connection, query, path, fun, opts, [cursor | _] = cursors, acc) do
+  defp walk(store, query, path, fun, opts, [cursor | _] = cursors, acc) do
     variables = opts |> Keyword.get(:variables, %{}) |> Map.new() |> put_cursor(cursor)
 
     with {:ok, data} <-
-           AshStoreroom.query(connection, query, Keyword.put(opts, :variables, variables)),
+           AshStoreroom.query(store, query, Keyword.put(opts, :variables, variables)),
          {:ok, nodes, next} <- read_page(data, path),
          false <- next in cursors and next != nil,
          {:ok, items} <- fun.(nodes) do
       acc = Enum.reverse(items, acc)
 
       if next,
-        do: walk(connection, query, path, fun, opts, [next | cursors], acc),
+        do: walk(store, query, path, fun, opts, [next | cursors], acc),
         else: {:ok, Enum.reverse(acc)}
     else
       # `true` is a cursor we already followed: the walk would never end.
       bad when bad in [:bad_page, true] ->
-        failed(connection, :bad_response, [], "a page of #{Enum.join(path, ".")}")
+        failed(%{shop: shop(store)}, :bad_response, [], "a page of #{Enum.join(path, ".")}")
 
       error ->
         error
     end
   end
+
+  defp shop(%Connection{shop: shop}), do: shop
+  defp shop(%{shop_domain: shop}), do: shop
 
   defp put_cursor(variables, cursor), do: Map.put(variables, "cursor", cursor)
 

@@ -1,7 +1,7 @@
 defmodule AshStoreroom.TestApp do
   @moduledoc false
   # The Shopify app most tests run as. `AshStoreroom.Case` configures it.
-  use AshStoreroom.App, otp_app: :ash_storeroom
+  use AshStoreroom.App, otp_app: :ash_storeroom, store: AshStoreroom.TestShops.Store
 
   @secret "test-client-secret-5f1c0a9e"
 
@@ -21,7 +21,7 @@ end
 defmodule AshStoreroom.OtherTestApp do
   @moduledoc false
   # A second app on the same server.
-  use AshStoreroom.App, otp_app: :ash_storeroom
+  use AshStoreroom.App, otp_app: :ash_storeroom, store: AshStoreroom.TestShops.LegacyStore
 
   def settings do
     [
