@@ -72,9 +72,10 @@ defmodule AshStoreroom.TokenExchange do
     app
     |> post(shop, %{grant_type: "refresh_token", refresh_token: refresh_token}, &store_keys/2)
     |> case do
-      # Shopify names a refresh token it no longer takes `invalid_request`. Any
-      # other 401, such as a wrong client secret, may pass, so the keys stay.
-      {:refused, 401, %{"error" => "invalid_request"}} ->
+      # Shopify names a refresh token it no longer takes `invalid_grant`, and we
+      # have known it as `invalid_request`. Any other 401, such as a wrong
+      # client secret, may pass, so the keys stay.
+      {:refused, 401, %{"error" => name}} when name in ["invalid_grant", "invalid_request"] ->
         Client.failed(%{shop: shop}, :needs_reopen, status: 401)
 
       {:refused, status, _body} ->

@@ -38,3 +38,8 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 - `example/` shows a whole app, with a stand-in for the Shopify admin.
 - A field of Shopify's own components, such as `s-choice-list`, runs its form's
   `phx-change`, and a choice that joins an open page keeps its value.
+
+### Fixed
+
+- A store whose renewal key Shopify refuses as `invalid_grant` asks to open the
+  app again. The library knew only the name `invalid_request`.
