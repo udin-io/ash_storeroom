@@ -28,7 +28,8 @@ const refreshToken = async () => {
   }
 }
 
-// App Bridge may never answer, so nothing waits for it longer than 2 seconds.
+// App Bridge may never answer, so a connection or a move waits for it 2 seconds
+// at most.
 const refreshTokenSoon = () =>
   Promise.race([refreshToken(), new Promise(resolve => setTimeout(resolve, 2_000))])
 
@@ -97,7 +98,7 @@ const onLive = () => {
 // ours.
 let lastMove = 0
 
-const openInPlace = async href => {
+const openInPlace = async (href, replace = false) => {
   const move = ++lastMove
   await confirmLeave()
   await refreshTokenSoon()
@@ -105,7 +106,7 @@ const openInPlace = async href => {
   // The merchant may have typed again while we waited.
   await confirmLeave()
   if (move !== lastMove) return
-  if (liveSocket?.isConnected()) return liveSocket.js().navigate(href)
+  if (liveSocket?.isConnected()) return liveSocket.js().navigate(href, {replace})
   window.location.assign(withToken(href))
 }
 
@@ -125,11 +126,12 @@ const onClick = event => {
   // LiveView follows its own links and asks nobody. So we take them while there
   // is something to lose, before the click reaches LiveView on the window.
   const links = "s-link[href], s-button[href]" + (shown ? ", a[data-phx-link=redirect]" : "")
-  const href = ownPage(event.target.closest?.(links))
+  const link = event.target.closest?.(links)
+  const href = ownPage(link)
   if (!href) return
   event.preventDefault()
-  event.stopPropagation()
-  openInPlace(href)
+  if (link.localName === "a") event.stopPropagation()
+  openInPlace(href, link.getAttribute("data-phx-link-state") === "replace")
 }
 
 // The admin draws the menu outside our frame. App Bridge fires this event on
@@ -179,6 +181,7 @@ const current = field => {
   if (isBox(field)) return field.checked
   return isList(field) ? chosen(field, "selected") : field.value ?? ""
 }
+// Nothing for a field that has no default, such as a button.
 const stored = field => {
   if (isBox(field)) return field.defaultChecked
   if (isList(field)) return chosen(field, "defaultSelected")
@@ -186,7 +189,7 @@ const stored = field => {
     const option = [...field.options].find(option => option.defaultSelected) ?? field.options[0]
     return option?.value ?? ""
   }
-  return field.type === "hidden" ? field.value : field.defaultValue ?? ""
+  return field.type === "hidden" ? field.value : field.defaultValue
 }
 const put = (field, value) => {
   if (isBox(field)) field.checked = value
@@ -200,7 +203,7 @@ const put = (field, value) => {
 // the fields a merchant has changed. A field's own default cannot tell, because
 // the server writes a refused value back into the page too.
 const learn = ({el, saved, edited}) => fields(el).forEach(field => {
-  if (!edited.has(field)) saved.set(field, stored(field))
+  if (!edited.has(field)) saved.set(field, stored(field) ?? current(field))
 })
 const unsaved = ({el, saved, edited}) => fields(el).some(field =>
   field.hasAttribute("error") || edited.has(field) && current(field) !== saved.get(field))
@@ -218,9 +221,8 @@ const show = wanted => {
 
 const refresh = () => show([...forms].some(unsaved))
 
-// Every field, because a press on one radio button also changes another.
 const putBack = () => forms.forEach(({el, saved, edited}) => {
-  fields(el).forEach(field => saved.has(field) && put(field, saved.get(field)))
+  edited.forEach(field => put(field, saved.get(field)))
   edited.clear()
   fields(el).forEach(field => field.removeAttribute("error"))
 })
@@ -247,7 +249,9 @@ const SavedForm = {
     forms.add(this)
     this.onInput = ({target}) => {
       if (!this.saved.has(target)) return
-      this.edited.add(target)
+      // A press on one radio button also changes the others of its group.
+      const group = ({name, type}) => type === "radio" && type === target.type && name === target.name
+      fields(this.el).filter(group).concat(target).forEach(field => this.edited.add(field))
       refresh()
     }
     this.el.addEventListener("input", this.onInput)
@@ -262,11 +266,12 @@ const SavedForm = {
     this.handleEvent("ash_storeroom:saved", ({form}) => {
       if (form !== this.el.id) return
       this.sent?.forEach((value, field) => {
-        const typed = ![value, stored(field)].includes(current(field))
+        const now = stored(field) ?? value
+        const typed = ![value, now].includes(current(field))
         if (typed) return this.saved.set(field, value)
         this.edited.delete(field)
-        this.saved.set(field, stored(field))
-        put(field, stored(field))
+        this.saved.set(field, now)
+        put(field, now)
       })
       refresh()
     })

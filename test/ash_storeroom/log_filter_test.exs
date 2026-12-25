@@ -16,6 +16,8 @@ defmodule AshStoreroom.LogFilterTest do
           {:string, ["Last message: ", inspect(params)]},
           {:report, %{label: {:gen_server, :terminate}, last_message: {:mount, params}}},
           {:report, [reason: {:badarg, [params | :improper]}]},
+          {:string, [~s({"id_token":"#{@token}"} ), inspect(id_token: @token), inspect(params)]},
+          {:report, %{args: [@token, params]}},
           {~c"~p", [params]}
         ] do
       text = msg |> hide() |> inspect(limit: :infinity, printable_limit: :infinity)
@@ -35,9 +37,24 @@ defmodule AshStoreroom.LogFilterTest do
     refute text =~ @token
   end
 
-  test "text Elixir cannot read does not take the filter away" do
-    assert %{msg: {:string, _}} = hide({:string, [0xD800]})
-    assert %{msg: {:string, _}} = hide({:string, <<255>>})
+  test "text Elixir cannot read stays, without its token" do
+    for odd <- [0xD800, <<233>>] do
+      assert %{msg: {:string, ["order 7", ^odd, piece]}} =
+               hide({:string, ["order 7", odd, @address]})
+
+      refute piece =~ @token
+    end
+  end
+
+  test "hides it in what an error tracker reads" do
+    event = %{
+      level: :error,
+      msg: {:string, "x"},
+      meta: %{crash_reason: {:badarg, [{M, :f, [@token], []}]}, pid: 1}
+    }
+
+    assert %{meta: meta} = AshStoreroom.LogFilter.hide(event, [])
+    assert meta == %{crash_reason: {:badarg, [{M, :f, ["[FILTERED]"], []}]}, pid: 1}
   end
 
   test "leaves a line that is no failure alone" do

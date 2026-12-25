@@ -125,8 +125,17 @@ defmodule Example.EmbeddedPageTest do
   test "a save of one field keeps the choices of the others", %{conn: conn} do
     # Twice, because a first save that empties a field loses it in the second.
     conn = conn |> open("/admin?path=/hours") |> in_app(@change_all) |> bar_shows()
+
+    conn =
+      in_app(conn, """
+      app.button = app.document.createElement("button")
+      Object.assign(app.button, {type: "button", name: "act", value: "publish"})
+      el("hours").append(app.button)
+      """)
+
     conn = conn |> click("#save") |> assert_has(@app <> "#stored", text: "Tuesday, pickup, Ring")
     conn = conn |> bar_hidden() |> in_app(@chosen, &assert(&1 == "Tuesday,pickup,Ring"))
+    conn = in_app(conn, "return app.button.value", &assert(&1 == "publish"))
 
     conn
     |> in_app(~s|el("note").value = "Knock"; change(el("note"))|)
@@ -141,9 +150,21 @@ defmodule Example.EmbeddedPageTest do
     |> open("/admin?path=/hours")
     |> in_app(@change_all)
     |> bar_shows()
+    # The server has drawn the unsaved choices by now.
+    |> assert_has(@app <> "#pickup[checked]")
     |> click("#discard")
     |> bar_hidden()
     |> in_app(@chosen, &assert(&1 == "post,"))
+  end
+
+  test "the first choice again leaves nothing to save", %{conn: conn} do
+    conn
+    |> open("/admin?path=/hours")
+    |> in_app(~s|el("pickup").click()|)
+    |> bar_shows()
+    |> assert_has(@app <> "#pickup[checked]")
+    |> in_app(~s|el("post").click()|)
+    |> bar_hidden()
   end
 
   test "what someone types while a save is on its way stays, and is unsaved", %{conn: conn} do

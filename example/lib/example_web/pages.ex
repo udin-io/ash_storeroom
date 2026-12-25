@@ -120,8 +120,8 @@ defmodule ExampleWeb.GreetingLive do
 end
 
 defmodule ExampleWeb.HoursLive do
-  # Several kinds of field in one form. Discard needs no event here, because
-  # the page shows no errors.
+  # Several kinds of field in one form. The bar has no `on_discard` here, so the
+  # test sees what the browser does alone. Give yours one.
   use Phoenix.LiveView
 
   import AshStoreroom.Components, only: [save_bar: 1]
@@ -130,16 +130,25 @@ defmodule ExampleWeb.HoursLive do
   @days ~w(Monday Tuesday Wednesday)
 
   @impl true
-  def mount(_params, _session, socket), do: {:ok, assign(socket, :days, @days)}
+  def mount(_params, _session, socket),
+    do: {:ok, assign(socket, days: @days, hours: hours(socket.assigns.current_store))}
 
   @impl true
+  def handle_event("change", params, socket),
+    do: {:noreply, assign(socket, :hours, values(params))}
+
   def handle_event("save", params, socket) do
-    # A browser sends nothing for a list with no choice.
-    values = Map.merge(%{"open_days" => []}, params["store"] || %{})
     %{current_store: store, current_actor: actor} = socket.assigns
-    store = Ash.update!(store, values, action: :save_hours, scope: actor)
-    {:noreply, socket |> assign(:current_store, store) |> AshStoreroom.Live.form_saved("hours")}
+    store = Ash.update!(store, values(params), action: :save_hours, scope: actor)
+    socket = assign(socket, current_store: store, hours: hours(store))
+    {:noreply, socket |> AshStoreroom.Live.form_saved("hours")}
   end
+
+  defp hours(store),
+    do: %{"open_days" => store.open_days, "delivery" => store.delivery, "note" => store.note}
+
+  # A browser sends nothing for a list with no choice.
+  defp values(params), do: Map.merge(%{"open_days" => []}, params["store"] || %{})
 
   @impl true
   def render(assigns) do
@@ -147,10 +156,10 @@ defmodule ExampleWeb.HoursLive do
     <.page store={@current_store}>
       <h1>Opening hours</h1>
       <.save_bar />
-      <form id="hours" phx-submit="save" phx-hook="AshStoreroomSavedForm">
+      <form id="hours" phx-change="change" phx-submit="save" phx-hook="AshStoreroomSavedForm">
         <label for="days">Open on</label>
         <select id="days" name="store[open_days][]" multiple>
-          <option :for={day <- @days} selected={day in @current_store.open_days}>{day}</option>
+          <option :for={day <- @days} selected={day in @hours["open_days"]}>{day}</option>
         </select>
         <fieldset>
           <legend>Orders go by</legend>
@@ -160,12 +169,12 @@ defmodule ExampleWeb.HoursLive do
               id={way}
               name="store[delivery]"
               value={way}
-              checked={@current_store.delivery == way}
+              checked={@hours["delivery"] == way}
             /> {way}
           </label>
         </fieldset>
         <label for="note">Note</label>
-        <input id="note" name="store[note]" value={@current_store.note} />
+        <input id="note" name="store[note]" value={@hours["note"]} />
       </form>
       <p id="stored">
         Stored now: {Enum.join(@current_store.open_days, " and ")}, {@current_store.delivery}, {@current_store.note ||

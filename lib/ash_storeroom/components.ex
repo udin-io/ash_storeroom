@@ -28,9 +28,15 @@ defmodule AshStoreroom.Components do
   Shopify's save bar. It shows once someone changes a field of a form that has
   the hook, and goes when the server says the form is saved.
 
-      <AshStoreroom.Components.save_bar />
+      <AshStoreroom.Components.save_bar on_discard="discard" />
 
-      <.form for={@form} id="settings" phx-submit="save" phx-hook="AshStoreroomSavedForm">
+      <.form
+        for={@form}
+        id="settings"
+        phx-change="validate"
+        phx-submit="save"
+        phx-hook="AshStoreroomSavedForm"
+      >
         <.input field={@form[:name]} label="Name" />
       </.form>
 
@@ -39,7 +45,8 @@ defmodule AshStoreroom.Components do
       {:noreply, socket |> assign(form: new_form) |> AshStoreroom.Live.form_saved("settings")}
 
   When the save fails, do nothing, and the bar stays. Discard puts every field
-  back. A page has one bar for all its forms.
+  back in the browser. In the `on_discard` event, assign a new form from the
+  stored values. A page has one bar for all its forms.
   """
   attr(:id, :string, default: "save-bar")
   attr(:save, :string, default: "Save", doc: "the text of the first button")

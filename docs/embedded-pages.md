@@ -71,11 +71,17 @@ end
 
 `scope: actor` sets the actor and the store's tenant. The library reads the
 store again before each event and each message to the page, so an open page
-stops once the store removes the app. Two places need your care:
+stops once the store removes the app. These places need your care:
 
-- An event of a LiveComponent does not reach the hook. Pass `current_actor` to
-  the component and call `AshStoreroom.Live.check/1` first.
-- `assign_async` does not reach it either. Use `start_async`.
+- An event or a `start_async` result of a LiveComponent does not reach the
+  hook. Pass `current_actor` to the component and call
+  `AshStoreroom.Live.check/1` first.
+- An upload's callbacks do not reach it. Call `check/1` there too.
+- `assign_async` and `stream_async` do not reach it. Use `start_async` in the
+  LiveView.
+
+When the database does not answer, an open page stays open and refuses events.
+A page that must connect again meanwhile shows a line that says to try later.
 
 Any staff member of the store can open the app. `@current_actor.staff_id` says
 who it is, and Shopify's token does not say what they may do.
@@ -88,10 +94,12 @@ the save bar shows. A plain `<a href>` loads a page with no token, which then
 needs one more load.
 
 `AshStoreroom.Components.save_bar/1` shows Shopify's save bar and explains the
-form. Give the form a `phx-change` event. Without one, LiveView puts a field back that
-someone changes while a save is on its way. Call
-`confirmLeave()` from the library's JavaScript before you move a
-person away yourself. It asks about unsaved changes.
+form. Give the form a `phx-change` event. Without one, LiveView puts a
+field back that someone changes while a save is on its way. The server then
+holds unsaved values, so give the bar an `on_discard` event that drops them.
+
+Call `confirmLeave()` from the library's JavaScript before you move a person
+away yourself. It asks about unsaved changes.
 
 ## A request from your own JavaScript
 

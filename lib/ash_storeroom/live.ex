@@ -24,11 +24,15 @@ defmodule AshStoreroom.Live do
 
   The hook reads the store again before each event, each change of address, each
   message to the page and each finished `start_async`, and once a minute. When
-  the store has removed the app, nothing runs and the page closes. When the
-  database does not answer, nothing runs and the page stays open.
+  the store has removed the app, nothing runs and the page closes.
 
-  Events of a LiveComponent do not pass through a hook, so call `check/1` first
-  in those.
+  When the database does not answer, the page stays open. An event does not
+  run, so the person must try again. A change of address, a message and a
+  finished `start_async` do run, because nobody sends those a second time.
+
+  A LiveComponent's own events and `start_async` results do not pass through
+  the hook, and neither do the callbacks of an upload. Call `check/1` first in
+  those.
   """
 
   import Phoenix.Component, only: [assign: 2]
@@ -117,8 +121,8 @@ defmodule AshStoreroom.Live do
 
     socket
     |> attach_hook(:ash_storeroom, :handle_event, fn _event, _params, socket -> check(socket) end)
-    |> attach_hook(:ash_storeroom, :handle_params, fn _params, _uri, socket -> check(socket) end)
-    |> attach_hook(:ash_storeroom, :handle_async, fn _name, _result, socket -> check(socket) end)
+    |> attach_hook(:ash_storeroom, :handle_params, fn _params, _uri, socket -> go_on(socket) end)
+    |> attach_hook(:ash_storeroom, :handle_async, fn _name, _result, socket -> go_on(socket) end)
     |> attach_hook(:ash_storeroom, :handle_info, &handle_info/2)
   end
 
@@ -128,7 +132,16 @@ defmodule AshStoreroom.Live do
     {:halt, socket}
   end
 
-  defp handle_info(_message, socket), do: check(socket)
+  defp handle_info(_message, socket), do: go_on(socket)
+
+  # A page that lost one of these would wait for it for good.
+  defp go_on(socket) do
+    case read(socket) do
+      {:unknown, socket} -> {:cont, socket}
+      {:gone, socket} -> {:halt, socket}
+      {:ok, socket} -> {:cont, socket}
+    end
+  end
 
   @doc """
   Reads the store again. Returns `{:cont, socket}` with the new
@@ -147,24 +160,31 @@ defmodule AshStoreroom.Live do
   """
   @spec check(Phoenix.LiveView.Socket.t()) ::
           {:cont | :halt, Phoenix.LiveView.Socket.t()}
-  def check(%{assigns: %{current_actor: %Actor{} = actor}} = socket) do
+  def check(socket) do
+    case read(socket) do
+      {:ok, socket} -> {:cont, socket}
+      {_, socket} -> {:halt, socket}
+    end
+  end
+
+  defp read(%{assigns: %{current_actor: %Actor{} = actor}} = socket) do
     case AshStoreroom.fetch_store(actor.app, actor.shop_domain) do
       {:ok, store} ->
-        {:cont, put_store(socket, store)}
+        {:ok, put_store(socket, store)}
 
       {:error, %Error{reason: :not_installed} = error} ->
-        {:halt, leave(socket, error)}
+        {:gone, leave(socket, error)}
 
       {:error, error} ->
         Logger.error(
           "Could not read #{actor.shop_domain}: #{AshStoreroom.Failure.describe(error)}"
         )
 
-        {:halt, socket}
+        {:unknown, socket}
     end
   end
 
-  def check(_socket) do
+  defp read(_socket) do
     raise ArgumentError, "pass `current_actor={@current_actor}` to the LiveComponent"
   end
 

@@ -233,17 +233,20 @@ defmodule AshStoreroom.LiveTest do
       assert_redirect(view, "/?host=abc")
     end
 
-    test "stays open when the database does not answer, and runs nothing" do
+    test "when the database does not answer it refuses events and loses no message" do
       shopify("one")
       {:ok, view, _html} = go_live(page(), id_token())
       TestRepo.query!("ALTER TABLE stores RENAME TO stores_away")
 
       {_, log} = with_all_logs(fn -> render_click(view, "click") end)
       assert log =~ "Could not read #{@shop}"
+      assert render(view) =~ "Clicks: 0"
+      send(view.pid, :tell)
+      assert render(view) =~ "Clicks: 7"
       Process.sleep(300)
 
       TestRepo.query!("ALTER TABLE stores_away RENAME TO stores")
-      assert render_click(view, "click") =~ "Clicks: 1"
+      assert render_click(view, "click") =~ "Clicks: 8"
     end
 
     test "drops what a task brings after the store removed the app" do
@@ -305,7 +308,9 @@ defmodule AshStoreroom.LiveTest do
 
   test "check/1 says what a LiveComponent without the actor needs" do
     assert_raise ArgumentError, ~r/current_actor/, fn ->
-      AshStoreroom.Live.check(%Phoenix.LiveView.Socket{})
+      %Phoenix.LiveView.Socket{}
+      |> Phoenix.Component.assign(count: 0)
+      |> AshStoreroom.Live.check()
     end
   end
 
