@@ -149,7 +149,8 @@ const onMenu = event => {
 // LiveView hears of their first change.
 const giveForm = ({target: field}) => {
   if (!field.localName?.startsWith("s-") || "form" in field) return
-  Object.defineProperty(field, "form", {configurable: true, get: () => field.closest("form")})
+  const get = () => [...document.forms].find(form => [...form.elements].includes(field)) ?? null
+  Object.defineProperty(field, "form", {configurable: true, get})
 }
 
 // A choice that joins an open page does not read the value it came with, and
