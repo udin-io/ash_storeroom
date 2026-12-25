@@ -1,0 +1,57 @@
+#!/usr/bin/env perl
+# The repository may become public. Exit 1 when a tracked file holds a private
+# key, a path from a developer's machine, a Shopify key or an email address
+# outside example.com. Exit 2 or more when the check itself cannot run, so a
+# broken check never reads as clean.
+#
+# The patterns are written so this file does not match itself: `U[s]ers`
+# matches the text "Users", and the pattern's own text does not.
+use strict;
+use warnings;
+use FindBin;
+
+chdir "$FindBin::Bin/.." or die "hygiene: cannot enter the repository: $!\n";
+
+my @patterns = (
+  ['a private key block', qr{-----BEGIN [A-Z0-9 ]*PRIVATE KEY}],
+  # Shopify's own keys are a prefix and 32 hex digits. Tests use other shapes.
+  ['a Shopify key', qr{shp(?:at|ca|pa|ss|rt|ua)_[0-9a-fA-F]{32}}],
+  ['a local path', qr{/U[s]ers/|/h[o]me/[A-Za-z]|/p[r]ivate/(?:tmp|var)/|/v[a]r/folders/|/V[o]lumes/}i],
+  ['a local path', qr{claude[_]worktrees|s[c]ratchpad}i],
+);
+my $email = qr{[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}};
+# `a@b.myshopify.com` is the shape of an address trick, not a mailbox.
+my $allowed = qr{\@(?:[a-z0-9.-]+\.)?(?:example\.(?:com|org)|myshopify\.com)$};
+
+open(my $list, '-|', 'git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
+  or die "hygiene: cannot run git: $!\n";
+my @files = do { local $/ = "\0"; map { chomp; $_ } <$list> };
+close($list) or die "hygiene: git ls-files failed\n";
+die "hygiene: git lists no files\n" unless @files;
+
+my @findings;
+for my $file (@files) {
+  next unless -e $file || -l $file;
+  my $text;
+  if (-l $file) {
+    $text = readlink($file);
+  } else {
+    open(my $fh, '<:raw', $file) or die "hygiene: cannot read $file: $!\n";
+    $text = do { local $/; <$fh> };
+    close($fh);
+  }
+  $text = '' unless defined $text;
+
+  for my $pattern (@patterns) {
+    push @findings, "$file: $pattern->[0]" if $text =~ $pattern->[1];
+  }
+  while ($text =~ /($email)/g) {
+    my $address = $1;
+    push @findings, "$file: an email address ($address)" unless $address =~ $allowed;
+  }
+}
+
+if (@findings) {
+  print STDERR "$_\n" for @findings;
+  exit 1;
+}
