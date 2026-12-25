@@ -1,8 +1,7 @@
 # ash_storeroom
 
-A library for Shopify apps built on Ash. The repository is private today and
-may become public, so write every file, commit message, issue and PR as if it
-were public.
+A library for Shopify apps built on Ash. The repository is public, so every
+file, commit message, issue and PR is public too.
 
 - Name no customer, no app that uses the library and no path from a
   developer's machine.
