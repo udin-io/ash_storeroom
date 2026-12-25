@@ -23,3 +23,6 @@ and the versions follow [Semantic Versioning](https://semver.org/).
   `AshStoreroom.renew_all/1` for all of them.
 - `AshStoreroom.Signals` tells your resources when a store installs or removes
   the app.
+- `AshStoreroom.Webhooks` lists each webhook topic with the Ash action it
+  runs, and does not compile without Shopify's three privacy topics.
+  `AshStoreroom.Webhooks.Plug` checks and saves each webhook once.

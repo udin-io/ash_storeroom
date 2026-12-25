@@ -9,6 +9,15 @@ defmodule AshStoreroom.Store.Info do
   @spec installed?(Ash.Resource.Record.t()) :: boolean()
   def installed?(%resource{status: status}), do: status in storeroom_installed_statuses!(resource)
 
+  @doc "The tenant of the store's other rows."
+  @spec tenant(Ash.Resource.Record.t()) :: term()
+  def tenant(%resource{} = store) do
+    case storeroom_tenant_attribute(resource) do
+      {:ok, name} -> Map.fetch!(store, name)
+      :error -> id(store)
+    end
+  end
+
   @doc "The store's primary key."
   @spec id(Ash.Resource.Record.t()) :: term()
   def id(%resource{} = store) do
