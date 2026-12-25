@@ -33,3 +33,5 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 - `AshStoreroom.Components` and `assets/js/ash_storeroom.js` bring App Bridge,
   the admin's menu and Shopify's save bar to a LiveView.
 - `example/` shows a whole app, with a stand-in for the Shopify admin.
+- A field of Shopify's own components, such as `s-choice-list`, runs its form's
+  `phx-change`, and a choice that joins an open page keeps its value.

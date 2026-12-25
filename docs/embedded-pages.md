@@ -101,6 +101,10 @@ holds unsaved values, so give the bar an `on_discard` event that drops them.
 Call `confirmLeave()` from the library's JavaScript before you move a person
 away yourself. It asks about unsaved changes.
 
+Each change of Shopify's own fields, such as `s-text-field` and `s-choice-list`,
+runs their form's `phx-change`. The save bar does not follow `s-choice-list`
+yet, so save its choice from the event.
+
 ## A request from your own JavaScript
 
 App Bridge adds the ID token to each `fetch` as `authorization: Bearer ...`.

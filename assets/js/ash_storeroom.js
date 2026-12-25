@@ -144,6 +144,30 @@ const onMenu = event => {
   openInPlace(href)
 }
 
+// LiveView finds a form's `phx-change` through the field's `form`. Shopify's own
+// components take part in a form and have no such property, so they get it before
+// LiveView hears of their first change.
+const giveForm = ({target: field}) => {
+  if (!field.localName?.startsWith("s-") || "form" in field) return
+  const get = () => [...document.forms].find(form => [...form.elements].includes(field)) ?? null
+  Object.defineProperty(field, "form", {configurable: true, get})
+}
+
+// A choice that joins an open page does not read the value it came with, and
+// Shopify's list then sends "on" and keeps no choice picked. It reads a value we
+// write, so we write each new choice's again.
+const giveValues = changes => {
+  for (const {addedNodes} of changes) for (const node of addedNodes) {
+    if (node.nodeType !== Node.ELEMENT_NODE) continue
+    for (const choice of [node, ...node.querySelectorAll("s-choice[value]")]) {
+      if (!choice.matches("s-choice[value]")) continue
+      const value = choice.getAttribute("value")
+      choice.setAttribute("value", "")
+      choice.setAttribute("value", value)
+    }
+  }
+}
+
 /**
  * Connects `socket`, or gets a token first when the server refused the page.
  * Call it once, and do not call `socket.connect()` yourself.
@@ -152,6 +176,9 @@ export const start = async socket => {
   liveSocket = socket
   if (document.querySelector("[data-ash-storeroom-needs-token]")) return reloadWithToken()
 
+  window.addEventListener("input", giveForm, true)
+  window.addEventListener("change", giveForm, true)
+  new MutationObserver(giveValues).observe(document, {childList: true, subtree: true})
   document.addEventListener("click", onClick)
   document.addEventListener("shopify:navigate", onMenu)
   document.addEventListener("visibilitychange", () => {
