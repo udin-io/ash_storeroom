@@ -1,7 +1,7 @@
 # Example app
 
-A small app that uses AshStoreroom: one page with a form and Shopify's save
-bar, one page with a list, and the webhooks.
+A small app that uses AshStoreroom: two pages with a form and Shopify's
+save bar, one page with a list, and the webhooks.
 
 ## With the stand-in
 
