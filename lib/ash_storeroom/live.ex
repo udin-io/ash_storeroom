@@ -98,19 +98,11 @@ defmodule AshStoreroom.Live do
     if connected?(socket) do
       token = get_connect_params(socket)["id_token"]
 
-      case IdToken.verify(app, token) do
-        {:ok, %IdToken{} = verified} -> check_same(verified, page)
-        error -> error
-      end
+      with {:ok, _} <- IdToken.verify_person(app, token, page["shop"], page["staff_id"]),
+           do: :ok
     else
       :ok
     end
-  end
-
-  defp check_same(verified, page) do
-    if verified.shop == page["shop"] and verified.staff_id == page["staff_id"],
-      do: :ok,
-      else: {:error, %Error{reason: :invalid_token, shop: page["shop"]}}
   end
 
   defp put_store(socket, store),

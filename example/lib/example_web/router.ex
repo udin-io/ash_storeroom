@@ -18,6 +18,7 @@ defmodule ExampleWeb.Router do
       live "/", GreetingLive
       live "/hours", HoursLive
       live "/products", ProductsLive
+      live "/orders", OrdersLive
     end
   end
 end

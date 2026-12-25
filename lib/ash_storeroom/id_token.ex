@@ -46,6 +46,17 @@ defmodule AshStoreroom.IdToken do
 
   def verify(_app, _token), do: refuse(:invalid_token)
 
+  @doc false
+  # For a page that is signed in already: the token must name the same store and
+  # the same staff member.
+  def verify_person(app, token, shop, staff_id) do
+    case verify(app, token) do
+      {:ok, %__MODULE__{shop: ^shop, staff_id: ^staff_id} = verified} -> {:ok, verified}
+      {:ok, _another} -> {:error, %Error{reason: :invalid_token, shop: shop}}
+      error -> error
+    end
+  end
+
   defp check_signature(app, signed, signature) do
     App.verify_with_secrets(app, "an ID token", fn secret ->
       Plug.Crypto.secure_compare(sign(secret, signed), signature)

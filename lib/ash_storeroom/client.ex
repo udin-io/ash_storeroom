@@ -19,15 +19,31 @@ defmodule AshStoreroom.Client do
   @request_timeout 30_000
   @timeouts [receive_timeout: 15_000, request_timeout: @request_timeout]
 
-  @doc "Sends one GraphQL document and returns the answer's data."
-  def query(%Connection{} = connection, query, opts) do
-    opts = Keyword.validate!(opts, variables: %{}, throttle: :wait, max_wait: @default_max_wait)
+  @options [variables: %{}, throttle: :wait, max_wait: @default_max_wait]
 
+  @doc "Checks a call's options and adds the defaults."
+  def options!(opts) do
+    # Names only: a value can hold a shopper's data or an ID token.
+    case Keyword.validate(opts, @options) do
+      {:ok, opts} -> check_options!(opts)
+      {:error, unknown} -> raise ArgumentError, "unknown options: #{inspect(unknown)}"
+    end
+  end
+
+  defp check_options!(opts) do
     unless opts[:throttle] in [:wait, :fail_fast] and is_integer(opts[:max_wait]) do
       raise ArgumentError,
             ":throttle is :wait or :fail_fast, and :max_wait is a number of milliseconds"
     end
 
+    opts
+  end
+
+  @doc """
+  Sends one GraphQL document and returns the answer's data. `opts` come from
+  `options!/1`. A throttled call is not tried again after `ends_at`.
+  """
+  def query(%Connection{} = connection, query, opts, ends_at \\ nil) do
     check_key!(connection.access_token)
 
     run(%{
@@ -35,6 +51,7 @@ defmodule AshStoreroom.Client do
       json: %{query: query, variables: opts[:variables]},
       wait?: opts[:throttle] == :wait,
       deadline: now() + opts[:max_wait],
+      ends_at: ends_at,
       shortest_wait: @first_wait
     })
   end
@@ -63,7 +80,7 @@ defmodule AshStoreroom.Client do
   defp wait_and_retry(call, ms) do
     ms = max(ms, call.shortest_wait)
 
-    if call.wait? and now() + ms < call.deadline do
+    if call.wait? and now() + ms < call.deadline and ends_later?(call.ends_at, ms) do
       Logger.info("Shopify throttled #{call.connection.shop}; trying again in #{ms} ms")
       Process.sleep(ms)
       run(%{call | shortest_wait: min(call.shortest_wait * 2, @longest_first_wait)})
@@ -71,6 +88,11 @@ defmodule AshStoreroom.Client do
       failed(call.connection, :throttled)
     end
   end
+
+  defp ends_later?(nil, _ms), do: true
+
+  defp ends_later?(ends_at, ms),
+    do: DateTime.utc_now() |> DateTime.add(ms, :millisecond) |> DateTime.before?(ends_at)
 
   defp now, do: System.monotonic_time(:millisecond)
 

@@ -8,8 +8,9 @@ defmodule AshStoreroom.Error do
     * `:not_configured` - the app has no usable client secret
     * `:invalid_token`, `:expired_token` - the ID token is refused
     * `:invalid_signature` - the webhook's signature is refused
-    * `:unauthorized` - Shopify refused the store's key (HTTP 401)
-    * `:forbidden` - Shopify refused the call (HTTP 403)
+    * `:unauthorized` - Shopify refused the key (HTTP 401)
+    * `:forbidden` - Shopify refused the call (HTTP 403), or the staff member of
+      an `:as_staff` call may not make it
     * `:not_installed` - no row for this store, or the store removed the app
     * `:needs_reopen` - Shopify no longer takes the store's refresh token. The
       store gets new keys when someone opens the app
@@ -51,7 +52,7 @@ defmodule AshStoreroom.Error do
   defp text(:invalid_token), do: "the ID token is not valid"
   defp text(:expired_token), do: "the ID token has expired"
   defp text(:invalid_signature), do: "the webhook's signature is not valid"
-  defp text(:unauthorized), do: "Shopify refused the store's key"
+  defp text(:unauthorized), do: "Shopify refused the key"
   defp text(:forbidden), do: "Shopify refused the call"
   defp text(:not_installed), do: "the store does not have the app"
   defp text(:needs_reopen), do: "the store must open the app to get new keys"

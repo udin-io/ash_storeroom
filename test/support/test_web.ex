@@ -32,7 +32,8 @@ defmodule AshStoreroom.TestWeb do
     alias AshStoreroom.TestShops.Product
 
     @impl true
-    def mount(_params, _session, socket), do: {:ok, assign(socket, clicks: 0, titles: [])}
+    def mount(_params, _session, socket),
+      do: {:ok, assign(socket, clicks: 0, titles: [], answer: nil)}
 
     @impl true
     def handle_params(_params, _uri, socket), do: {:noreply, socket}
@@ -54,6 +55,19 @@ defmodule AshStoreroom.TestWeb do
          send(test, {:loading, self()})
          receive do: (:go -> :loaded)
        end)}
+    end
+
+    def handle_event("ask", params, socket) do
+      %{current_store: store, current_actor: actor} = socket.assigns
+      staff = {actor, params["id_token"]}
+
+      answer =
+        case AshStoreroom.query(store, "query { shop { name } }", as_staff: staff) do
+          {:ok, %{"shop" => %{"name" => name}}} -> name
+          {:error, error} -> error.reason
+        end
+
+      {:noreply, assign(socket, answer: answer)}
     end
 
     def handle_event("save", _params, socket),
@@ -78,6 +92,7 @@ defmodule AshStoreroom.TestWeb do
         current_actor={@current_actor}
       />
       <p>Titles: {Enum.join(@titles, ", ")}</p>
+      <p>Answer: {@answer}</p>
       """
     end
   end

@@ -42,6 +42,23 @@ AshStoreroom.query(store, "query { shop { name } }")
 # => {:ok, %{"shop" => %{"name" => "Shoes"}}}
 ```
 
+## Act as the staff member
+
+The store's key may do all that the app may. A call can use the key of the
+person at the page instead, and then Shopify refuses what they may not do:
+
+```elixir
+AshStoreroom.query(store, "mutation { ... }",
+  as_staff: {socket.assigns.current_actor, params["id_token"]}
+)
+# => {:error, %AshStoreroom.Error{reason: :forbidden}}
+```
+
+[Pages inside the Shopify admin](docs/embedded-pages.md) shows how a button
+brings the fresh ID token.
+
+## More
+
 [Receiving webhooks](docs/webhooks.md) shows how to list each topic with its
 action. [Pages inside the Shopify admin](docs/embedded-pages.md) covers your
 LiveViews, the menu and the save bar. [Calling Shopify](docs/calling-shopify.md) covers paging, throttling and

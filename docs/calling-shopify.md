@@ -29,6 +29,29 @@ AshStoreroom.query(store, query, throttle: :fail_fast)
 # => {:error, %AshStoreroom.Error{reason: :throttled}}
 ```
 
+## As the staff member
+
+`as_staff: {actor, id_token}` makes a call with the person's own key, so Shopify
+refuses what they may not do in the store.
+[Pages inside the Shopify admin](embedded-pages.md) shows how the token reaches
+your event.
+
+```elixir
+AshStoreroom.query(store, query, as_staff: {actor, id_token})
+# => {:error, %AshStoreroom.Error{reason: :forbidden, codes: ["ACCESS_DENIED"]}}
+```
+
+- The ID token must name the actor's own store and staff member, and so must the
+  key Shopify gives for it. Anything else is `:invalid_token`, `:expired_token`
+  or `:bad_response`.
+- The library never uses the store's key instead, whatever fails.
+- It keeps the person's key for one call only. Two calls in one event trade the
+  token twice, and each trade is one more request to Shopify, 10 seconds at most.
+  Put what belongs together in one GraphQL document.
+- A throttled call waits until the ID token ends, a minute at most.
+- Shopify limits the person's key to your app's own access scopes too. A missing
+  scope of the app is also `:forbidden`.
+
 ## Reading a long list
 
 `AshStoreroom.each_page/5` reads every page and calls your function with each
@@ -51,6 +74,9 @@ end)
 
 You get the whole list or an error, never a part of the list. That matters
 when you delete the rows Shopify no longer lists.
+
+With `:as_staff`, each page trades the ID token again, so the walk must end
+within the token's minute.
 
 ## The API version
 

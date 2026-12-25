@@ -3,6 +3,7 @@
 let bar = false
 const slow = new URLSearchParams(location.search).has("slow")
 window.asked = 0
+window.tokens = 0
 const setBar = on => {
   bar = on
   window.parent.postMessage({unsaved: on}, location.origin)
@@ -10,7 +11,10 @@ const setBar = on => {
 
 // Outside the admin's frame there is nobody to ask for a token.
 if (window.parent !== window) window.shopify = {
-  idToken: async () => slow ? new Promise(() => {}) : (await fetch("/stand-in/token")).text(),
+  idToken: async () => {
+    window.tokens++
+    return slow ? new Promise(() => {}) : (await fetch("/stand-in/token")).text()
+  },
   saveBar: {
     show: async () => setBar(true),
     hide: async () => setBar(false),

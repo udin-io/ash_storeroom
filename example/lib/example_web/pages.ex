@@ -46,6 +46,7 @@ defmodule ExampleWeb.Layouts do
       <s-link href="/">Greeting</s-link>
       <s-link href="/hours">Opening hours</s-link>
       <s-link href="/products">Products</s-link>
+      <s-link href="/orders">Orders</s-link>
     </s-app-nav>
     <main>
       <p id="signed-in">Signed in to {@store.shop_domain}</p>
@@ -220,6 +221,73 @@ defmodule ExampleWeb.ProductsLive do
       <ul :if={is_list(@products) and @products != []}>
         <li :for={product <- @products}>{product.title}</li>
       </ul>
+    </.page>
+    """
+  end
+end
+
+defmodule ExampleWeb.OrdersLive do
+  # Works on an order with the staff member's own rights. The stand-in's person
+  # may write a note and may not cancel.
+  use Phoenix.LiveView
+
+  import ExampleWeb.Layouts, only: [page: 1]
+
+  @cancel "mutation($id: ID!) { orderCancel(orderId: $id, reason: STAFF, restock: true) { job { id } } }"
+  @note "mutation($id: ID!, $note: String) { orderUpdate(input: {id: $id, note: $note}) { order { note } } }"
+
+  @impl true
+  def mount(_params, _session, socket), do: {:ok, assign(socket, :answer, nil)}
+
+  @impl true
+  def handle_event("cancel", params, socket) do
+    case as_staff(socket, params, @cancel, %{id: params["id"]}) do
+      {:ok, _data} -> {:noreply, assign(socket, :answer, "Cancelled")}
+      {:error, error} -> {:noreply, assign(socket, :answer, refusal(error))}
+    end
+  end
+
+  def handle_event("note", params, socket) do
+    case as_staff(socket, params, @note, %{id: params["order_id"], note: params["note"]}) do
+      {:ok, _data} -> {:noreply, assign(socket, :answer, "Note saved: #{params["note"]}")}
+      {:error, error} -> {:noreply, assign(socket, :answer, refusal(error))}
+    end
+  end
+
+  defp as_staff(socket, params, query, variables) do
+    %{current_store: store, current_actor: actor} = socket.assigns
+
+    AshStoreroom.query(store, query,
+      variables: variables,
+      throttle: :fail_fast,
+      as_staff: {actor, params["id_token"]}
+    )
+  end
+
+  defp refusal(%{reason: :forbidden}), do: "You may not do this in this store."
+  defp refusal(_error), do: "Shopify did not answer. Try again."
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <.page store={@current_store}>
+      <h1>Orders</h1>
+      <p>Order 1001</p>
+      <button
+        id="cancel"
+        phx-click="cancel"
+        phx-value-id="gid://shopify/Order/1001"
+        data-ash-storeroom-as-staff
+      >
+        Cancel the order
+      </button>
+      <form id="note" phx-submit="note" data-ash-storeroom-as-staff>
+        <input type="hidden" name="order_id" value="gid://shopify/Order/1001" />
+        <label for="text">Note</label>
+        <input id="text" name="note" />
+        <button id="save-note">Save the note</button>
+      </form>
+      <p id="answer">{@answer}</p>
     </.page>
     """
   end

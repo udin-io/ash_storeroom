@@ -84,7 +84,8 @@ When the database does not answer, an open page stays open and refuses events.
 A page that must connect again meanwhile shows a line that says to try later.
 
 Any staff member of the store can open the app. `@current_actor.staff_id` says
-who it is, and Shopify's token does not say what they may do.
+who it is, and Shopify's token does not say what they may do. Shopify itself does,
+when you [act with their own rights](#act-with-the-staff-member-s-own-rights).
 
 ## Links and the save bar
 
@@ -104,6 +105,58 @@ away yourself. It asks about unsaved changes.
 Each change of Shopify's own fields, such as `s-text-field` and `s-choice-list`,
 runs their form's `phx-change`. The save bar does not follow `s-choice-list`
 yet, so save its choice from the event.
+
+## Act with the staff member's own rights
+
+The store's key may do all that your app may, whoever presses the button. To let
+Shopify decide what this person may do, call it with their own key. Mark the
+button, or the form:
+
+```heex
+<button
+  id={"cancel-#{@order.id}"}
+  phx-click="cancel"
+  phx-value-id={@order.id}
+  data-ash-storeroom-as-staff
+>
+  Cancel the order
+</button>
+```
+
+The library's JavaScript then asks App Bridge for a fresh ID token and sends it
+with the event, as `id_token`:
+
+```elixir
+def handle_event("cancel", %{"id" => id} = params, socket) do
+  %{current_store: store, current_actor: actor} = socket.assigns
+
+  case AshStoreroom.query(store, @cancel,
+         variables: %{id: id},
+         throttle: :fail_fast,
+         as_staff: {actor, params["id_token"]}
+       ) do
+    {:ok, _data} -> {:noreply, put_flash(socket, :info, "Cancelled")}
+    {:error, %{reason: :forbidden}} -> {:noreply, put_flash(socket, :error, "You may not cancel orders.")}
+    {:error, _error} -> {:noreply, put_flash(socket, :error, "Try again.")}
+  end
+end
+```
+
+- The browser waits 2 seconds at most for App Bridge, and then sends the last
+  token it has. That one may have ended, and the call returns `:expired_token`.
+- If the page changes the button's `phx-` attributes or `value`, or the form's
+  hidden fields, during the wait, the press is dropped. The person presses again.
+- `data-ash-storeroom-as-staff` goes on the HTML element that has the
+  `phx-click` or the `phx-submit`. It does not work with `phx-debounce` or on a form with a
+  file upload. LiveView sends those later, when the token has left the page.
+- From a hook of your own, send the token yourself:
+  `this.pushEvent("cancel", {id, id_token: await shopify.idToken()})`. Keep the
+  name `id_token`, because Phoenix hides that one in the log.
+- Do not put the token in an assign or a job. It ends within a minute.
+- In a test, add the token to the event: `view |> element("#cancel") |>
+  render_click(%{"id_token" => token})`.
+
+[Calling Shopify](calling-shopify.md) says what comes back.
 
 ## A request from your own JavaScript
 
