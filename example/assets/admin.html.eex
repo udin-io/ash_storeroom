@@ -24,7 +24,7 @@
       <div id="bar"><span role="status">Unsaved changes</span><button id="discard">Discard</button><button id="save">Save</button></div>
     </header>
     <div id="body">
-      <nav><button data-href="/">Greeting</button><button data-href="/hours">Opening hours</button><button data-href="/products">Products</button></nav>
+      <nav><button data-href="/">Greeting</button><button data-href="/hours">Opening hours</button><button data-href="/products">Products</button><button data-href="/orders">Orders</button></nav>
       <iframe title="App" src="<%= String.replace(@src, "&", "&amp;") %>"></iframe>
     </div>
     <script>

@@ -291,6 +291,78 @@ defmodule Example.EmbeddedPageTest do
     end)
   end
 
+  @orders "/admin?path=/orders"
+
+  test "a button acts as the staff member, who may be refused", %{conn: conn} do
+    conn = conn |> open(@orders) |> in_app("app.before = app.tokens")
+
+    conn
+    |> in_app(~s|el("cancel").click(); el("cancel").click()|)
+    |> assert_has(@app <> "#answer", text: "You may not do this in this store.")
+    # A fresh token for the press, and one press of the two.
+    |> in_app("return app.tokens - app.before", &assert(&1 == 1))
+    |> in_app("return app.document.body.outerHTML", &refute(&1 =~ "id_token"))
+  end
+
+  test "a form acts as the staff member, who may be allowed", %{conn: conn} do
+    conn
+    |> open(@orders)
+    |> type(@app <> "#text", "Leave at the door")
+    |> click(@app <> "#save-note")
+    |> assert_has(@app <> "#answer", text: "Note saved: Leave at the door")
+    |> in_app("return app.document.body.outerHTML", &refute(&1 =~ "id_token"))
+  end
+
+  test "a press is dropped when the page changes what it means", %{conn: conn} do
+    # Holds the token back, changes the page as the server could, then lets it go.
+    # The window hears only the presses that LiveView hears.
+    press = """
+    const sent = []
+    for (const type of ["click", "submit"]) app.addEventListener(type, ({target}) => {
+      if (target.hasAttribute(`phx-${type}`)) sent.push(target.id)
+    })
+    const press = async (act, change) => {
+      let answer
+      const real = app.shopify.idToken
+      app.shopify.idToken = () => new Promise(resolve => answer = resolve)
+      act()
+      change()
+      answer("a-token")
+      app.shopify.idToken = real
+      await new Promise(resolve => app.setTimeout(resolve, 50))
+    }
+    const cancel = () => el("cancel").click()
+    const save = () => el("note").requestSubmit()
+    const order = el("note").elements.order_id
+    const button = el("save-note")
+    button.name = "act"
+    const send = () => button.click()
+    return (async () => {
+      await press(cancel, () => el("cancel").setAttribute("phx-value-id", "1002"))
+      await press(cancel, () => el("cancel").value = "1002")
+      await press(save, () => order.value = "1002")
+      await press(send, () => button.value = "1002")
+      const dropped = sent.length
+      await press(cancel, () => {})
+      await press(save, () => el("text").value = "typed meanwhile")
+      return [dropped, ...sent].join()
+    })()
+    """
+
+    conn |> open(@orders) |> in_app(press, &assert(&1 == "0,cancel,note"))
+  end
+
+  test "a token of another person does nothing", %{conn: conn} do
+    conn = open(conn, @orders)
+    token = AshStoreroom.Test.id_token(Example.Storeroom, "shoes.myshopify.com", %{"sub" => "2"})
+    Application.put_env(:example, :stand_in_token, token)
+    on_exit(fn -> Application.delete_env(:example, :stand_in_token) end)
+
+    conn
+    |> click(@app <> "#save-note")
+    |> assert_has(@app <> "#answer", text: "Shopify did not answer.")
+  end
+
   test "an open page closes once the store removes the app", %{conn: conn} do
     conn = conn |> open() |> in_app(~s|app.document.body.id = "old"|)
     {:ok, _} = AshStoreroom.uninstall(Example.Storeroom, "shoes.myshopify.com")

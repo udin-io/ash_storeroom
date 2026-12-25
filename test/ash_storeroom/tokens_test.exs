@@ -319,6 +319,19 @@ defmodule AshStoreroom.TokensTest do
       assert row(OtherTestApp).needs_reopen_at
     end
 
+    test "either name Shopify gives a dead refresh token asks to open the app again" do
+      # shopify.dev says `invalid_grant`. The library first knew the other name.
+      for name <- ["invalid_grant", "invalid_request"] do
+        store = "one" |> install!() |> set(access_token_expires_at: from_now(-10))
+
+        shopify(fn conn, _params ->
+          conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{"error" => name})
+        end)
+
+        assert {:error, %Error{reason: :needs_reopen}} = AshStoreroom.query(store, @query)
+      end
+    end
+
     test "stops a key that has not ended yet" do
       store = "one" |> install!() |> set(needs_reopen_at: DateTime.utc_now())
       assert {:error, %Error{reason: :needs_reopen}} = AshStoreroom.query(store, @query)

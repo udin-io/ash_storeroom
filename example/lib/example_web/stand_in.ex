@@ -70,20 +70,50 @@ defmodule ExampleWeb.StandIn do
 
   defmodule Shopify do
     @moduledoc false
-    # Answers the library's calls to Shopify.
+    # Answers the library's calls to Shopify. Its one person may not cancel an
+    # order.
     @behaviour Plug
+
+    @staff_key "stand-in-staff-key"
 
     @impl Plug
     def init(opts), do: opts
 
     @impl Plug
     def call(conn, _opts) do
-      Req.Test.json(conn, %{
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      key = conn |> Plug.Conn.get_req_header("x-shopify-access-token") |> List.first()
+      Req.Test.json(conn, answer(key, body))
+    end
+
+    defp answer(@staff_key, body) do
+      if body =~ "orderCancel" do
+        denied = %{"message" => "Access denied", "extensions" => %{"code" => "ACCESS_DENIED"}}
+        %{"data" => nil, "errors" => [denied]}
+      else
+        %{"data" => %{"orderUpdate" => %{"order" => %{"note" => "saved"}}}}
+      end
+    end
+
+    defp answer(nil, body) do
+      if body =~ "online-access-token", do: staff_key(), else: store_keys()
+    end
+
+    defp staff_key do
+      %{
+        "access_token" => @staff_key,
+        "expires_in" => 86_399,
+        "associated_user" => %{"id" => 1}
+      }
+    end
+
+    defp store_keys do
+      %{
         "access_token" => "stand-in-access-token",
         "expires_in" => 3600,
         "refresh_token" => "stand-in-refresh-token",
         "refresh_token_expires_in" => 7_776_000
-      })
+      }
     end
   end
 end

@@ -134,6 +134,51 @@ const onClick = event => {
   openInPlace(href, link.getAttribute("data-phx-link-state") === "replace")
 }
 
+// A press of a marked button, or a submit of a marked form, brings a fresh ID
+// token to its event, so the server can act with the staff member's own rights.
+// A token lives about a minute and App Bridge gives it only later, so we hold
+// the press, ask for one and press again. LiveView reads the `phx-value-`
+// attributes at once on the second press, and then the token leaves the page.
+const AS_STAFF = "data-ash-storeroom-as-staff"
+const TOKEN_VALUE = "phx-value-id_token"
+const held = new WeakSet()
+let pressingAgain = false
+
+// What a press sends, but for what the person types. The server can draw the
+// page again while we wait, and the same button may then be for another order.
+const FIXED = ["hidden", "checkbox", "radio"]
+const pair = ({name, value}) => [name, value]
+const meaning = (el, submitter) => JSON.stringify([
+  [...el.attributes].filter(({name}) => name.startsWith("phx-") || name === "value").map(pair),
+  [...(el.elements ?? [])].filter(({type}) => FIXED.includes(type)).map(pair),
+  submitter && pair(submitter),
+])
+
+const bringToken = async event => {
+  // LiveView also takes the nearest element with the event.
+  const el = event.target.closest?.(`[phx-${event.type}]`)
+  if (pressingAgain || !el?.hasAttribute(AS_STAFF)) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (held.has(el)) return
+  held.add(el)
+  const {submitter} = event
+  const pressed = meaning(el, submitter)
+  await refreshTokenSoon()
+  held.delete(el)
+  if (!el.isConnected || meaning(el, submitter) !== pressed) return
+  pressingAgain = true
+  // Without a token the server refuses the call.
+  if (idToken) el.setAttribute(TOKEN_VALUE, idToken)
+  try {
+    if (event.type === "click") el.click()
+    else el.requestSubmit(submitter?.form === el ? submitter : null)
+  } finally {
+    el.removeAttribute(TOKEN_VALUE)
+    pressingAgain = false
+  }
+}
+
 // The admin draws the menu outside our frame. App Bridge fires this event on
 // the menu's link, and loads the page itself unless we cancel it. The event is
 // in App Bridge's script and not in Shopify's docs.
@@ -179,6 +224,9 @@ export const start = async socket => {
   window.addEventListener("input", giveForm, true)
   window.addEventListener("change", giveForm, true)
   new MutationObserver(giveValues).observe(document, {childList: true, subtree: true})
+  // Before the element's own listeners, so they run once, on the second press.
+  document.addEventListener("click", bringToken, true)
+  document.addEventListener("submit", bringToken, true)
   document.addEventListener("click", onClick)
   document.addEventListener("shopify:navigate", onMenu)
   document.addEventListener("visibilitychange", () => {

@@ -32,6 +32,14 @@ and the versions follow [Semantic Versioning](https://semver.org/).
 - `AshStoreroom.Frame` lets only the store and Shopify's admin frame a page.
 - `AshStoreroom.Components` and `assets/js/ash_storeroom.js` bring App Bridge,
   the admin's menu and Shopify's save bar to a LiveView.
+- `AshStoreroom.query/3` takes `:as_staff`, to make a call with the staff
+  member's own Shopify rights. `data-ash-storeroom-as-staff` on a button or a
+  form brings the fresh ID token it needs.
 - `example/` shows a whole app, with a stand-in for the Shopify admin.
 - A field of Shopify's own components, such as `s-choice-list`, runs its form's
   `phx-change`, and a choice that joins an open page keeps its value.
+
+### Fixed
+
+- A store whose renewal key Shopify refuses as `invalid_grant` asks to open the
+  app again. The library knew only the name `invalid_request`.
