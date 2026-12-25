@@ -22,7 +22,7 @@ defmodule AshStoreroom.MixProject do
   end
 
   def application do
-    [extra_applications: [:logger, :crypto]]
+    [mod: {AshStoreroom.Application, []}, extra_applications: [:logger, :crypto]]
   end
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
@@ -30,6 +30,9 @@ defmodule AshStoreroom.MixProject do
 
   defp deps do
     [
+      {:lazy_html, "~> 0.1", only: [:test]},
+      {:phoenix_live_view, "~> 1.1"},
+      {:phoenix, "~> 1.8 and >= 1.8.3"},
       {:simple_sat, "~> 0.1", only: [:dev, :test]},
       {:oban, "~> 2.18"},
       {:ash_postgres, "~> 2.15"},
@@ -58,7 +61,8 @@ defmodule AshStoreroom.MixProject do
     [
       licenses: ["Apache-2.0"],
       links: %{"GitHub" => @source_url},
-      files: ~w(lib docs .formatter.exs mix.exs README.md LICENSE CHANGELOG.md)
+      files:
+        ~w(lib assets package.json docs .formatter.exs mix.exs README.md LICENSE CHANGELOG.md)
     ]
   end
 
@@ -69,6 +73,7 @@ defmodule AshStoreroom.MixProject do
         "README.md",
         "docs/stores.md",
         "docs/webhooks.md",
+        "docs/embedded-pages.md",
         "docs/calling-shopify.md",
         "CHANGELOG.md",
         "LICENSE"

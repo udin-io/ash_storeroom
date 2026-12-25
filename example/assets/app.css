@@ -1,0 +1,10 @@
+body { font: 14px/1.5 system-ui, sans-serif; margin: 0; color: #303030; background: #f1f1f1; }
+main { max-width: 640px; margin: 24px auto; padding: 20px; background: #fff; border-radius: 12px; box-shadow: 0 1px 2px #0002; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+label { display: block; font-weight: 600; }
+select, fieldset { width: 100%; box-sizing: border-box; margin: 4px 0 12px; border: 1px solid #8a8a8a; border-radius: 8px; font: inherit; }
+fieldset label { display: inline; margin-inline-end: 16px; }
+input:not([type=radio]) { box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid #8a8a8a; border-radius: 8px; font: inherit; }
+#signed-in, #stored { color: #616161; }
+.error { color: #8e1f0b; }
+s-app-nav, ui-save-bar { display: none; }

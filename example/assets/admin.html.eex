@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Stand-in for the Shopify admin</title>
+    <style>
+      body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #1a1a1a; }
+      header { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; color: #e3e3e3; }
+      header [role=status] { margin-inline-end: auto; }
+      #bar { display: none; gap: 8px; align-items: center; flex: 1; }
+      .unsaved #bar { display: flex; }
+      .unsaved #name { display: none; }
+      button { font: inherit; padding: 6px 12px; border: 0; border-radius: 8px; }
+      #save { background: #fff; }
+      #body { display: flex; height: calc(100vh - 56px); background: #f1f1f1; border-radius: 12px 12px 0 0; }
+      nav { width: 200px; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: start; background: #ebebeb; }
+      nav button { background: none; }
+      iframe { flex: 1; border: 0; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="name">Stand-in for the Shopify admin</span>
+      <div id="bar"><span role="status">Unsaved changes</span><button id="discard">Discard</button><button id="save">Save</button></div>
+    </header>
+    <div id="body">
+      <nav><button data-href="/">Greeting</button><button data-href="/hours">Opening hours</button><button data-href="/products">Products</button></nav>
+      <iframe title="App" src="<%= String.replace(@src, "&", "&amp;") %>"></iframe>
+    </div>
+    <script>
+      const app = document.querySelector("iframe")
+      const tell = message => app.contentWindow.postMessage(message, location.origin)
+      window.addEventListener("message", ({origin, data}) => {
+        if (origin === location.origin && "unsaved" in data) document.body.classList.toggle("unsaved", data.unsaved)
+      })
+      document.getElementById("save").onclick = () => tell({press: "save"})
+      document.getElementById("discard").onclick = () => tell({press: "discard"})
+      document.querySelectorAll("nav button").forEach(link => link.onclick = () => tell({menu: link.dataset.href}))
+    </script>
+  </body>
+</html>
