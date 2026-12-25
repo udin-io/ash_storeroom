@@ -145,6 +145,45 @@ defmodule Example.EmbeddedPageTest do
     |> bar_hidden()
   end
 
+  test "a field of Shopify's own components tells the server about each change", %{conn: conn} do
+    # Like Polaris, it takes part in the form and has no `form` property.
+    conn
+    |> open("/admin?path=/hours")
+    |> in_app("""
+    app.customElements.define("s-text-field", class extends app.HTMLElement {
+      static formAssociated = true
+      #inside = this.attachInternals()
+      get name() { return this.getAttribute("name") }
+      set value(value) { this.#inside.setFormValue(value) }
+    })
+    const field = app.document.createElement("s-text-field")
+    field.setAttribute("name", "store[note]")
+    el("note").removeAttribute("name")
+    el("hours").append(field)
+    field.value = "Ring"; change(field)
+    """)
+    |> assert_has(@app <> "#note[value=Ring]")
+  end
+
+  test "a choice of Shopify's own list knows its value when it joins an open page", %{conn: conn} do
+    # Like Polaris, a choice in an open page misses the value it came with, and
+    # hears each later one.
+    conn
+    |> open("/admin?path=/hours")
+    |> in_app("""
+    app.customElements.define("s-choice", class extends app.HTMLElement {
+      static observedAttributes = ["value"]
+      attributeChangedCallback(_name, _old, value) {
+        if (this.isConnected) this.textContent = `knows ${value}`
+      }
+    })
+    const list = app.document.createElement("div")
+    list.innerHTML = `<s-choice id="own" value="ar"></s-choice>`
+    el("stored").after(list)
+    """)
+    |> assert_has(@app <> "#own[value=ar]", text: "knows ar")
+  end
+
   test "discard puts every kind of field back, with no help from the server", %{conn: conn} do
     conn
     |> open("/admin?path=/hours")
