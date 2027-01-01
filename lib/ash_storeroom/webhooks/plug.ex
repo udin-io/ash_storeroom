@@ -17,8 +17,9 @@ defmodule AshStoreroom.Webhooks.Plug do
     * 200 - the webhook is saved, was saved before, or has a topic you do not
       list. The action runs in a job, so Shopify gets its answer within its 5
       seconds.
-    * 401 - the signature is wrong, the body is not a JSON object, the body
-      names another store than the header, or it does not fit the topic
+    * 401 - the signature is wrong, the body does not start with `{` or is not
+      a JSON object, it names another store than the header, or it does not fit
+      the topic
     * 400 - a header is missing
     * 405, 413 - not a POST, or a body over `:max_bytes`
     * 500 - the app has no client secret, or `Plug.Parsers` read the body first
@@ -108,9 +109,13 @@ defmodule AshStoreroom.Webhooks.Plug do
     end
   end
 
+  # Shopify's "Verify webhook deliveries" page asks for a body that starts with
+  # `{`, with no space before it. `JSON.decode/1` takes one with a space.
   defp decode(raw) do
-    case JSON.decode(raw) do
-      {:ok, %{} = body} -> {:ok, body}
+    with "{" <> _ <- raw,
+         {:ok, %{} = body} <- JSON.decode(raw) do
+      {:ok, body}
+    else
       _ -> {401, "the body is not a JSON object"}
     end
   end
