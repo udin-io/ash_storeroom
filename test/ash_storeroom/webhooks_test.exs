@@ -165,6 +165,17 @@ defmodule AshStoreroom.WebhooksTest do
       nothing_saved()
     end
 
+    test "a signed body that does not start with { gets 401" do
+      body = JSON.encode!(body("products/update"))
+
+      for before <- [" ", "\n", "\uFEFF"] do
+        assert status("products/update", before <> body) == 401, inspect(before)
+      end
+
+      nothing_saved()
+      assert status("products/update", body) == 200
+    end
+
     test "a missing or doubled header gets 400" do
       body = body("products/update")
 
